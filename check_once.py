@@ -20,13 +20,28 @@ def main():
     found = []
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
-        page.goto(URL, wait_until="networkidle", timeout=30000)
-        page.wait_for_selector("text=10:30", timeout=15000)
+        # 일반 윈도우 크롬 브라우저처럼 위장
+        context = browser.new_context(
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            viewport={"width": 1280, "height": 900},
+            locale="ja-JP",
+        )
+        page = context.new_page()
+        page.goto(URL, wait_until="domcontentloaded", timeout=30000)
+        page.wait_for_timeout(5000)  # 페이지 로딩 5초 대기
+
+        print("접속된 실제 URL:", page.url)
+        print("페이지 제목:", page.title())
 
         rows = page.locator("table tbody tr")
         if rows.count() == 0:
             rows = page.locator("table tr")
+
+        if rows.count() == 0:
+            print("표(table)를 찾지 못했습니다. 현재 화면 텍스트:")
+            print(page.inner_text("body")[:600])
+            browser.close()
+            return
 
         for i in range(rows.count()):
             cells = rows.nth(i).locator("th, td")
